@@ -36,6 +36,7 @@ env/
 
 # Node / OS / IDE
 node_modules/
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
 .vscode/

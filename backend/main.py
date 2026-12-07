@@ -2744,6 +2744,211 @@ async def battle_city_coop_sync(request: Request) -> dict:
     }
 
 
+_BC_WS_ROOM: dict = {
+    "host_ws": None,
+    "host_name": "",
+    "host_stopped": False,
+    "guest_ws": None,
+    "guest_name": "",
+}
+
+
+async def _bc_ws_send_json(ws: WebSocket | None, payload: dict) -> bool:
+    if ws is None:
+        return False
+    try:
+        await ws.send_json(payload)
+        return True
+    except Exception:
+        return False
+
+
+async def _bc_ws_send_text(ws: WebSocket | None, text: str) -> bool:
+    if ws is None:
+        return False
+    try:
+        await ws.send_text(text)
+        return True
+    except Exception:
+        return False
+
+
+@app.websocket("/api/inner-world/game/battle-city/ws")
+async def battle_city_coop_ws(websocket: WebSocket):
+    """Low-latency WebSocket relay for 2-player Battle City online co-op (30 Hz delta snapshots + instant 2P input)."""
+    init_data = (websocket.query_params.get("init_data") or "").strip()
+    guest_token = (websocket.query_params.get("guest_token") or "").strip()
+    req_role = (websocket.query_params.get("role") or "").strip().lower()
+    req_name = (websocket.query_params.get("name") or "").strip()[:40]
+
+    auth_role = ""
+    display_name = ""
+    if guest_token:
+        g = _verify_guest_token(guest_token)
+        if g:
+            auth_role = "guest"
+            display_name = req_name or str(g.get("name") or "Гость")[:40]
+    if not auth_role and init_data:
+        try:
+            u = _verify_tg_user(None, init_data)
+            if u["is_owner"]:
+                auth_role = "owner"
+                display_name = req_name or str(u.get("name") or OWNER_NAME)[:40]
+            else:
+                auth_role = "guest"
+                display_name = req_name or str(u.get("name") or "Гость")[:40]
+        except HTTPException:
+            auth_role = ""
+
+    if not auth_role:
+        await websocket.close(code=4403)
+        return
+
+    if auth_role == "owner" and req_role in ("host", "guest"):
+        role = req_role
+    else:
+        role = "host" if auth_role == "owner" else "guest"
+
+    if not display_name:
+        display_name = OWNER_NAME if role == "host" else "Гость"
+
+    await websocket.accept()
+
+    if role == "host":
+        old_host = _BC_WS_ROOM["host_ws"]
+        _BC_WS_ROOM["host_ws"] = websocket
+        _BC_WS_ROOM["host_name"] = display_name
+        _BC_WS_ROOM["host_stopped"] = False
+        if old_host is not None and old_host is not websocket:
+            try:
+                await old_host.close(code=4001)
+            except Exception:
+                pass
+
+        guest_ws = _BC_WS_ROOM["guest_ws"]
+        p2_online = guest_ws is not None
+        await _bc_ws_send_json(
+            websocket,
+            {
+                "type": "welcome",
+                "role": "host",
+                "p2_online": p2_online,
+                "p2_name": _BC_WS_ROOM["guest_name"] if p2_online else "",
+            },
+        )
+        if guest_ws is not None:
+            await _bc_ws_send_json(
+                guest_ws,
+                {"type": "peer", "host_online": True, "host_name": display_name},
+            )
+            await _bc_ws_send_json(websocket, {"type": "need_full"})
+    else:
+        old_guest = _BC_WS_ROOM["guest_ws"]
+        _BC_WS_ROOM["guest_ws"] = websocket
+        _BC_WS_ROOM["guest_name"] = display_name
+        if old_guest is not None and old_guest is not websocket:
+            try:
+                await old_guest.close(code=4001)
+            except Exception:
+                pass
+
+        host_ws = _BC_WS_ROOM["host_ws"]
+        host_online = host_ws is not None and not _BC_WS_ROOM["host_stopped"]
+        await _bc_ws_send_json(
+            websocket,
+            {
+                "type": "welcome",
+                "role": "guest",
+                "host_online": host_online,
+                "host_name": _BC_WS_ROOM["host_name"] if host_online else "",
+            },
+        )
+        if host_ws is not None:
+            await _bc_ws_send_json(
+                host_ws,
+                {"type": "peer", "p2_online": True, "p2_name": display_name},
+            )
+            await _bc_ws_send_json(host_ws, {"type": "need_full"})
+
+    try:
+        while True:
+            raw = await websocket.receive_text()
+            if not raw or len(raw) > 200_000:
+                continue
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                continue
+            if not isinstance(msg, dict):
+                continue
+
+            mtype = str(msg.get("type") or "")
+            if mtype == "ping":
+                await _bc_ws_send_json(websocket, {"type": "pong"})
+                continue
+
+            if role == "host":
+                if mtype in ("full", "tick"):
+                    was_stopped = bool(_BC_WS_ROOM["host_stopped"])
+                    _BC_WS_ROOM["host_stopped"] = False
+                    guest_ws = _BC_WS_ROOM["guest_ws"]
+                    if guest_ws is not None:
+                        if was_stopped:
+                            await _bc_ws_send_json(
+                                guest_ws,
+                                {"type": "peer", "host_online": True, "host_name": _BC_WS_ROOM["host_name"]},
+                            )
+                        await _bc_ws_send_text(guest_ws, raw)
+                elif mtype == "stop":
+                    _BC_WS_ROOM["host_stopped"] = True
+                    guest_ws = _BC_WS_ROOM["guest_ws"]
+                    if guest_ws is not None:
+                        await _bc_ws_send_json(guest_ws, {"type": "host_offline", "stopped": True})
+            else:
+                if mtype == "input":
+                    inp = msg.get("p2_input")
+                    if isinstance(inp, dict):
+                        move_dir = inp.get("moveDir")
+                        if move_dir not in ("up", "down", "left", "right"):
+                            move_dir = None
+                        clean_inp = {
+                            "moveDir": move_dir,
+                            "fire": bool(inp.get("fire")),
+                            "useSmoke": bool(inp.get("useSmoke")),
+                            "useWall": bool(inp.get("useWall")),
+                            "useAp": bool(inp.get("useAp")),
+                        }
+                        host_ws = _BC_WS_ROOM["host_ws"]
+                        if host_ws is not None:
+                            await _bc_ws_send_json(host_ws, {"type": "input", "p2_input": clean_inp})
+                elif mtype == "need_full":
+                    host_ws = _BC_WS_ROOM["host_ws"]
+                    if host_ws is not None:
+                        await _bc_ws_send_json(host_ws, {"type": "need_full"})
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        if role == "host":
+            if _BC_WS_ROOM["host_ws"] is websocket:
+                _BC_WS_ROOM["host_ws"] = None
+                _BC_WS_ROOM["host_stopped"] = True
+                guest_ws = _BC_WS_ROOM["guest_ws"]
+                if guest_ws is not None:
+                    await _bc_ws_send_json(guest_ws, {"type": "host_offline", "stopped": True})
+        else:
+            if _BC_WS_ROOM["guest_ws"] is websocket:
+                _BC_WS_ROOM["guest_ws"] = None
+                _BC_WS_ROOM["guest_name"] = ""
+                host_ws = _BC_WS_ROOM["host_ws"]
+                if host_ws is not None:
+                    await _bc_ws_send_json(
+                        host_ws,
+                        {"type": "peer", "p2_online": False, "p2_name": ""},
+                    )
+
+
 @app.get("/battle-city")
 async def serve_battle_city_root():
     idx = BATTLE_CITY_DIST / "index.html"

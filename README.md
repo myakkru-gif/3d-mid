@@ -3,7 +3,7 @@
 Интерактивное 3D-пространство в Telegram Mini App на Three.js + FastAPI + Telegram Bot:
 
 - **🏛️ Торговый бульвар 3D** — павильоны, этажи (`-10..+10`), карточки товаров, загрузка фото, авто-модерация и AI-помощник для описаний (опционально через Groq API).
-- **🕹️ Аркадный зал** — Battle City 2P (с онлайн-коопом), Морской бой (1980), Морской бой 10×10, Pac-Man (1980), Слоты 777 и Рулетка VIP.
+- **🕹️ Аркадный зал** — Battle City 2P (онлайн-кооп на WebSocket с дельта-снимками 30 Гц, мгновенным вводом 2P и 60 FPS интерполяцией), Морской бой (1980), Морской бой 10×10, Pac-Man (1980), Слоты 777 и Рулетка VIP.
 - **💬 Живой мультиплеер** — прогулки по 3D-миру в реальном времени (WebSocket + HTTP-sync), пузыри чата над головой и короткие голосовые сообщения в RAM.
 - **👑 Admin CRM & Гостевой вход (`@KOTEHOKbot`)** — два режима доступа (свободный вход со сбором посетителей в CRM или вход «по стуку» с подтверждением владельца) и заявки на торговые ячейки.
 
@@ -12,7 +12,7 @@
 ```text
 3d-mid/
 ├── backend/
-│   ├── main.py          # FastAPI: мультиплеер, 3D-маркет, Battle City relay, CRM, раздача статики
+│   ├── main.py          # FastAPI: мультиплеер, 3D-маркет, Battle City WS relay, CRM, раздача статики
 │   └── providers.py     # Провайдеры потокового радио/музыки
 ├── bot/
 │   ├── bot.py           # Telegram-бот (@KOTEHOKbot): гостевой вход и панель администратора
@@ -20,12 +20,14 @@
 ├── frontend/
 │   ├── 3dmine.html      # Точка входа 3D Mine Mini App (продублирована в index.html)
 │   ├── inner-world/     # 3D-движок (brain3d.js), Three.js и обложка входа
-│   ├── battle-city/     # Battle City 2P
+│   ├── battle-city/     # Battle City 2P (готовый production-билд)
 │   ├── battleship/      # Морской бой 10×10
 │   ├── pacman/          # Pac-Man (1980)
 │   ├── roulette/        # Рулетка VIP
 │   ├── sea-battle/      # Морской бой (1980)
 │   └── slots/           # Слоты 777
+├── games/
+│   └── battle-city/     # Исходники Battle City 2P (React + TypeScript + Vite + Vitest)
 ├── .env.example         # Шаблон переменных окружения
 ├── requirements.txt     # Зависимости Python
 └── start.sh             # Скрипт локального запуска бэкенда и бота
@@ -61,6 +63,16 @@
    # Telegram-бот
    python3 bot/bot.py
    ```
+
+## Пересборка Battle City 2P из исходников
+
+```bash
+cd games/battle-city
+npm ci
+npm test
+npm run build
+cp -r dist/* ../../frontend/battle-city/
+```
 
 ## Безопасность
 
