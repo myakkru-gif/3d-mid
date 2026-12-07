@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>⚓ Морской бой · Перископ 1980</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #060b10;
+    color: #e2e8f0;
+    font-family: 'Courier New', ui-monospace, monospace;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .cabinet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 50% 25%, #0e1d26 0%, #050a0f 75%);
+  }
+  .hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(8, 16, 22, 0.92);
+    border-bottom: 1px solid rgba(45, 212, 191, 0.35);
+    flex-shrink: 0;
+  }
+  .hud-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 13px;
+    color: #f0c475;
+    letter-spacing: 0.04em;
+  }
+  .hud-stats {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .stat-pill {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(15, 34, 42, 0.9);
+    border: 1px solid rgba(45, 212, 191, 0.4);
+    color: #5eead4;
+    font-weight: 700;
+  }
+  .stat-pill.gold {
+    border-color: rgba(240, 196, 117, 0.55);
+    color: #fde68a;
+  }
+  .mute-btn {
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 35, 0.85);
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .torpedo-rack {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 10px;
+    background: rgba(5, 11, 16, 0.85);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+  }
+  .torp-lamp {
+    width: 18px;
+    height: 8px;
+    border-radius: 4px;
+    background: #13222b;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    transition: all 0.2s ease;
+  }
+  .torp-lamp.ready {
+    background: linear-gradient(90deg, #2dd4bf, #a7f3d0);
+    border-color: #5eead4;
+    box-shadow: 0 0 8px rgba(45, 212, 191, 0.75);
+  }
+  .torp-lamp.bonus {
+    background: linear-gradient(90deg, #f59e0b, #fde68a);
+    border-color: #fbbf24;
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+  }
+  .scope-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+  .overlay-card {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(3, 8, 13, 0.78);
+    backdrop-filter: blur(6px);
+    z-index: 10;
+    padding: 16px;
+  }
+  .overlay-card.open { display: flex; }
+  .card-box {
+    max-width: 400px;
+    width: 100%;
+    background: rgba(10, 22, 30, 0.96);
+    border: 2px solid #f0c475;
+    border-radius: 16px;
+    padding: 18px 20px;
+    text-align: center;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+  }
+  .card-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #fef3c7;
+    margin-bottom: 6px;
+  }
+  .card-sub {
+    font-size: 13px;
+    color: #94a3b8;
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+  .card-score {
+    font-size: 15px;
+    font-weight: 700;
+    color: #5eead4;
+    margin-bottom: 14px;
+  }
+  .play-btn {
+    border: 1px solid #f0c475;
+    background: linear-gradient(135deg, #d97757, #f59e0b);
+    color: #090d16;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 11px 22px;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+  }
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+    background: rgba(7, 14, 20, 0.96);
+    border-top: 1px solid rgba(45, 212, 191, 0.3);
+    flex-shrink: 0;
+  }
+  .ctrl-btn {
+    height: 48px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.08s ease;
+  }
+  .ctrl-btn:active { transform: scale(0.96); }
+  .turn-btn {
+    width: 110px;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: rgba(14, 34, 48, 0.92);
+    color: #bae6fd;
+  }
+  .fire-btn {
+    flex: 1;
+    max-width: 240px;
+    border: 2px solid rgba(251, 113, 133, 0.85);
+    background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+    color: #fff;
+    letter-spacing: 0.05em;
+    box-shadow: 0 0 18px rgba(220, 38, 38, 0.45);
+  }
+  .fire-btn:disabled {
+    opacity: 0.45;
+    box-shadow: none;
+  }
+</style>
+</head>
+<body>
+<div class="cabinet">
+  <div class="hud-top">
+    <div class="hud-brand">⚓ МОРСКОЙ БОЙ <span style="opacity:0.65;font-size:11px;">1980 · 15 КОП.</span></div>
+    <div class="hud-stats">
+      <span class="stat-pill" id="hitsPill">ПОТОПЛЕНО: 0/10</span>
+      <span class="stat-pill gold" id="scorePill">ОЧКИ: 0</span>
+      <button type="button" class="mute-btn" id="muteBtn" title="Звук">🔊</button>
+    </div>
+  </div>
+  <div class="torpedo-rack" id="torpedoRack"></div>
+
+  <div class="scope-stage">
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="overlay-card open" id="overlayCard">
+      <div class="card-box">
+        <div class="card-title" id="ovTitle">⚓ МОРСКОЙ БОЙ (ПЕРИСКОП)</div>
+        <div class="card-sub" id="ovSub">
+          Прислонись к перископу подлодки! Корабли идут на разных дистанциях и с разной скоростью.<br/><br/>
+          Бери <b>упреждение</b>, поворачивай прицел (<b>← / →</b> или тяни экран) и жми <b>ПУСК</b> (<b>Пробел</b>).<br/>
+          У тебя <b>10 торпед</b>. Потопи <b>8+ кораблей</b> — получишь <b>🏆 ПРИЗОВУЮ ИГРУ (+10 торпед)!</b>
+        </div>
+        <div class="card-score" id="ovScore">Рекорд: 0</div>
+        <button type="button" class="play-btn" id="playBtn">🪙 ОПУСТИТЬ 15 КОП. · СТАРТ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <button type="button" class="ctrl-btn turn-btn" id="leftBtn">◀️ ЛЕВО</button>
+    <button type="button" class="ctrl-btn fire-btn" id="fireBtn">🔴 ПУСК ТОРПЕДЫ</button>
+    <button type="button" class="ctrl-btn turn-btn" id="rightBtn">ПРАВО ▶️</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const torpedoRack = document.getElementById('torpedoRack');
+  const hitsPill = document.getElementById('hitsPill');
+  const scorePill = document.getElementById('scorePill');
+  const muteBtn = document.getElementById('muteBtn');
+  const overlayCard = document.getElementById('overlayCard');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovSub = document.getElementById('ovSub');
+  const ovScore = document.getElementById('ovScore');
+  const playBtn = document.getElementById('playBtn');
+  const leftBtn = document.getElementById('leftBtn');
+  const rightBtn = document.getElementById('rightBtn');
+  const fireBtn = document.getElementById('fireBtn');
+
+  // --- Retro 1980s Submarine Web Audio Synth ---
+  let audioCtx = null;
+  let muted = false;
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function playSonarPing() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const t = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1180, t);
+    osc.frequency.exponentialRampToValueAtTime(1120, t + 0.35);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    osc.connect(g).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + 0.48);
+  }
+  function playTorpedoLaunch() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const t = ac.currentTime;
+    // Pressurized air whoosh + low thump
+    const buf = ac.createBuffer(1, ac.sampleRate * 0.4, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.14));
+    const noise = ac.createBufferSource();
+    noise.buffer = buf;
+    const flt = ac.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(520, t);
+    flt.frequency.exponentialRampToValueAtTime(180, t + 0.35);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    noise.connect(flt).connect(g).connect(ac.destination);
+    noise.start(t);
+
+    const osc = ac.createOscillator();
+    const og = ac.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(170, t);
+    osc.frequency.exponentialRampToValueAtTime(52, t + 0.25);
+    og.gain.setValueAtTime(0.25, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    osc.connect(og).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + 0.28);
+  }
+  function playExplosion() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const t = ac.currentTime;
+    const buf = ac.createBuffer(1, ac.sampleRate * 0.9, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.28));
+    const noise = ac.createBufferSource();
+    noise.buffer = buf;
+    const flt = ac.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(420, t);
+    flt.frequency.exponentialRampToValueAtTime(70, t + 0.85);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.45, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.88);
+    noise.connect(flt).connect(g).connect(ac.destination);
+    noise.start(t);
+
+    const osc = ac.createOscillator();
+    const og = ac.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(95, t);
+    osc.frequency.exponentialRampToValueAtTime(28, t + 0.55);
+    og.gain.setValueAtTime(0.22, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+    osc.connect(og).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + 0.6);
+  }
+  function playBonusFanfare() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+      const t = ac.currentTime + idx * 0.11;
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g).connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    });
+  }
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  });
+
+  // --- Game World Coordinates (Panorama angle in degrees: -65 .. +65) ---
+  const FOV_DEG = 56;
+  const MAX_AIM_DEG = 46;
+  const BONUS_THRESHOLD = 8; // 8+ hits out of 10 -> Prize Game!
+
+  const SHIP_BANDS = [
+    { id: 'far',  name: 'Линкор',  depth: 0.94, travelSec: 1.78, scale: 0.62, speedMin: 6.5,  speedMax: 10.5, widthDeg: 8.6,  points: 300 },
+    { id: 'mid',  name: 'Крейсер', depth: 0.72, travelSec: 1.28, scale: 0.86, speedMin: 10.0, speedMax: 16.0, widthDeg: 10.4, points: 200 },
+    { id: 'near', name: 'Катер',   depth: 0.50, travelSec: 0.82, scale: 1.12, speedMin: 15.5, speedMax: 23.0, widthDeg: 9.8,  points: 250 },
+  ];
+
+  let W = 800, H = 500;
+  let running = false;
+  let bonusRound = false;
+  let bonusEarnedThisGame = false;
+  let aimDeg = 0;
+  let torpedoesLeft = 10;
+  let roundHits = 0;
+  let totalHits = 0;
+  let score = 0;
+  let bestScore = Number(localStorage.getItem('seabattle_best') || '0');
+  let reloadCooldown = 0;
+  let sonarTimer = 0;
+  let bannerText = '';
+  let bannerTimer = 0;
+  let screenFlash = 0;
+  let finishDelay = -1;
+
+  const keys = { left: false, right: false };
+  const ships = [];
+  const torpedoes = [];
+  const explosions = [];
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(300, Math.round(rect.width));
+    H = Math.max(240, Math.round(rect.height));
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function renderTorpedoRack() {
+    torpedoRack.innerHTML = '';
+    for (let i = 0; i < 10; i++) {
+      const lamp = document.createElement('div');
+      lamp.className = 'torp-lamp' + (i < torpedoesLeft ? (bonusRound ? ' bonus' : ' ready') : '');
+      torpedoRack.appendChild(lamp);
+    }
+    hitsPill.textContent = bonusRound
+      ? `🏆 ПРИЗОВАЯ: ${roundHits}/10`
+      : `ПОТОПЛЕНО: ${roundHits}/10`;
+    scorePill.textContent = `ОЧКИ: ${score}`;
+  }
+
+  function spawnShip(forceBandIdx) {
+    const bandIdx = forceBandIdx !== undefined ? forceBandIdx : Math.floor(Math.random() * SHIP_BANDS.length);
+    const band = SHIP_BANDS[bandIdx];
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const speedBoost = bonusRound ? 1.18 : 1.0;
+    const speed = (band.speedMin + Math.random() * (band.speedMax - band.speedMin)) * speedBoost;
+    const startDeg = dir > 0 ? -74 - Math.random() * 14 : 74 + Math.random() * 14;
+    ships.push({
+      band,
+      bandIdx,
+      deg: startDeg,
+      dir,
+      speed,
+      alive: true,
+      sinking: 0,
+      tilt: 0,
+      smokePhase: Math.random() * 10,
+    });
+  }
+
+  function startNewGame(isBonus = false) {
+    ensureAudio();
+    running = true;
+    bonusRound = isBonus;
+    if (!isBonus) {
+      bonusEarnedThisGame = false;
+      totalHits = 0;
+      score = 0;
+    }
+    torpedoesLeft = 10;
+    roundHits = 0;
+    reloadCooldown = 0;
+    finishDelay = -1;
+    ships.length = 0;
+    torpedoes.length = 0;
+    explosions.length = 0;
+    spawnShip(0);
+    spawnShip(1);
+    spawnShip(2);
+    // Смещаем стартовые корабли ближе к полю зрения, чтобы не ждать 5 секунд
+    ships[0].deg = -32; ships[0].dir = 1;
+    ships[1].deg = 28;  ships[1].dir = -1;
+    ships[2].deg = -52; ships[2].dir = 1;
+    overlayCard.classList.remove('open');
+    fireBtn.disabled = false;
+    bannerText = isBonus ? '🏆 ПРИЗОВАЯ ИГРА! +10 ТОРПЕД' : '⚓ БОЕВАЯ ТРЕВОГА · 10 ТОРПЕД';
+    bannerTimer = 2.1;
+    renderTorpedoRack();
+    playSonarPing();
+  }
+
+  function fireTorpedo() {
+    if (!running || torpedoesLeft <= 0 || reloadCooldown > 0) return;
+    torpedoesLeft--;
+    reloadCooldown = 0.42;
+    torpedoes.push({
+      deg: aimDeg,
+      progress: 0, // 0 = submarine launch, 1 = far horizon
+      active: true,
+      maxTime: 1.88,
+      elapsed: 0,
+    });
+    playTorpedoLaunch();
+    renderTorpedoRack();
+    if (torpedoesLeft === 0) {
+      fireBtn.disabled = true;
+    }
+  }
+
+  // Controls: keyboard
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { keys.left = true; e.preventDefault(); }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') { keys.right = true; e.preventDefault(); }
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      if (!running && overlayCard.classList.contains('open')) {
+        playBtn.click();
+      } else {
+        fireTorpedo();
+      }
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+  });
+
+  // Controls: touch / mouse buttons
+  function bindHold(btn, prop) {
+    const start = (ev) => { ev.preventDefault(); keys[prop] = true; };
+    const end = (ev) => { ev.preventDefault(); keys[prop] = false; };
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointercancel', end);
+    btn.addEventListener('pointerleave', end);
+  }
+  bindHold(leftBtn, 'left');
+  bindHold(rightBtn, 'right');
+  fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); fireTorpedo(); });
+
+  // Direct drag on periscope view for precision aiming
+  let dragging = false;
+  let lastDragX = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    lastDragX = e.clientX;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging || !running) return;
+    const dx = e.clientX - lastDragX;
+    lastDragX = e.clientX;
+    aimDeg = Math.max(-MAX_AIM_DEG, Math.min(MAX_AIM_DEG, aimDeg - dx * (FOV_DEG / Math.max(320, W))));
+  });
+  canvas.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('pointercancel', () => { dragging = false; });
+
+  playBtn.addEventListener('click', () => {
+    if (playBtn.dataset.mode === 'bonus') {
+      playBtn.dataset.mode = '';
+      startNewGame(true);
+    } else {
+      startNewGame(false);
+    }
+  });
+
+  // --- Drawing helpers ---
+  function degToScreenX(worldDeg, cx, radiusX) {
+    const rel = worldDeg - aimDeg;
+    return cx + (rel / (FOV_DEG * 0.5)) * radiusX;
+  }
+
+  function depthToY(depth, horizonY, bottomY) {
+    // depth 1.0 = horizon, 0.0 = bottom of periscope
+    return horizonY + (1 - depth) * (bottomY - horizonY);
+  }
+
+  function drawShip(ship, x, y, sc, timeSec) {
+    ctx.save();
+    ctx.translate(x, y + ship.sinking * 26);
+    if (ship.sinking > 0) {
+      ctx.rotate(ship.tilt * ship.sinking);
+      ctx.globalAlpha = Math.max(0, 1 - ship.sinking * 1.05);
+    }
+    ctx.scale(ship.dir * sc, sc);
+
+    const isBig = ship.band.id === 'far';
+    const isFast = ship.band.id === 'near';
+
+    // White bow wake & water reflection
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(-4, 5, isBig ? 46 : 36, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Smoke puffs from funnel
+    if (ship.alive) {
+      for (let i = 0; i < 3; i++) {
+        const p = (timeSec * 0.9 + ship.smokePhase + i * 0.33) % 1;
+        ctx.fillStyle = `rgba(148, 163, 184, ${(1 - p) * 0.34})`;
+        ctx.beginPath();
+        ctx.arc(-8 - p * 28, -22 - p * 18, 4 + p * 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Hull silhouette
+    ctx.fillStyle = isFast ? '#162432' : '#0f1b24';
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    if (isFast) {
+      ctx.moveTo(-34, 2);
+      ctx.lineTo(36, 2);
+      ctx.lineTo(44, -7);
+      ctx.lineTo(-28, -7);
+    } else if (isBig) {
+      ctx.moveTo(-48, 3);
+      ctx.lineTo(48, 3);
+      ctx.lineTo(56, -9);
+      ctx.lineTo(-42, -9);
+    } else {
+      ctx.moveTo(-40, 3);
+      ctx.lineTo(40, 3);
+      ctx.lineTo(48, -8);
+      ctx.lineTo(-35, -8);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Superstructure, bridge & turrets
+    ctx.fillStyle = '#1b2e3c';
+    ctx.fillRect(-16, -20, 28, 11);
+    ctx.fillRect(-6, -28, 12, 8);
+    // Funnels
+    ctx.fillStyle = '#0d1720';
+    ctx.fillRect(-12, -26, 5, 8);
+    if (isBig) ctx.fillRect(6, -25, 5, 7);
+    // Mast + radar
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.7)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.lineTo(0, -40);
+    ctx.moveTo(-5, -35);
+    ctx.lineTo(5, -35);
+    ctx.stroke();
+
+    // Tiny glowing porthole / bridge lamp
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(3, -24, 3, 2);
+    ctx.fillStyle = '#f87171';
+    ctx.fillRect(isBig ? 46 : 36, -7, 2.5, 2.5);
+
+    ctx.restore();
+  }
+
+  function finishRound() {
+    running = false;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('seabattle_best', String(bestScore));
+    }
+    if (!bonusRound && roundHits >= BONUS_THRESHOLD) {
+      bonusEarnedThisGame = true;
+      playBonusFanfare();
+      ovTitle.textContent = '🏆 ПРИЗОВАЯ ИГРА!';
+      ovSub.innerHTML = `Отличный глазомер, капитан! Потоплено <b>${roundHits} из 10</b> кораблей.<br/>Автомат выдаёт тебе <b>10 бесплатных призовых торпед</b>!`;
+      ovScore.textContent = `Счёт: ${score} · Рекорд: ${bestScore}`;
+      playBtn.textContent = '🚀 НАЧАТЬ ПРИЗОВУЮ ИГРУ';
+      playBtn.dataset.mode = 'bonus';
+    } else {
+      ovTitle.textContent = bonusRound ? '🎖️ ПРИЗОВАЯ ПАРТИЯ ЗАВЕРШЕНА' : '⚓ БОЕЗАПАС ИЗРАСХОДОВАН';
+      ovSub.innerHTML = `Потоплено в партии: <b>${roundHits} из 10</b> (всего за игру: <b>${totalHits}</b>).<br/>${!bonusRound ? `Для призовой игры нужно потопить <b>${BONUS_THRESHOLD}+</b> кораблей.` : 'Отличная стрельба из перископа!'}`;
+      ovScore.textContent = `Итоговый счёт: ${score} · Рекорд: ${bestScore}`;
+      playBtn.textContent = '🪙 СЫГРАТЬ ЕЩЁ (10 ТОРПЕД)';
+      playBtn.dataset.mode = '';
+    }
+    overlayCard.classList.add('open');
+  }
+
+  // --- Main loop ---
+  let lastT = performance.now();
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    const tSec = now / 1000;
+
+    if (running) {
+      const turnSpeed = 42; // deg/sec
+      if (keys.left) aimDeg = Math.max(-MAX_AIM_DEG, aimDeg - turnSpeed * dt);
+      if (keys.right) aimDeg = Math.min(MAX_AIM_DEG, aimDeg + turnSpeed * dt);
+      if (reloadCooldown > 0) reloadCooldown = Math.max(0, reloadCooldown - dt);
+      if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
+      if (screenFlash > 0) screenFlash = Math.max(0, screenFlash - dt * 2.8);
+
+      sonarTimer += dt;
+      if (sonarTimer >= 4.2) {
+        sonarTimer = 0;
+        playSonarPing();
+      }
+
+      // Keep 3 ships patrolling across the 3 distance lanes
+      const aliveCount = ships.filter((s) => s.alive).length;
+      if (aliveCount < 3) {
+        const usedBands = new Set(ships.filter((s) => s.alive).map((s) => s.bandIdx));
+        const missing = [0, 1, 2].find((b) => !usedBands.has(b));
+        spawnShip(missing);
+      }
+
+      for (let i = ships.length - 1; i >= 0; i--) {
+        const s = ships[i];
+        if (s.alive) {
+          s.deg += s.dir * s.speed * dt;
+          if (Math.abs(s.deg) > 88) {
+            ships.splice(i, 1);
+          }
+        } else {
+          s.sinking += dt * 0.72;
+          if (s.sinking >= 1.15) ships.splice(i, 1);
+        }
+      }
+
+      // Update torpedoes (travel from depth 0.0 -> 1.0)
+      for (let i = torpedoes.length - 1; i >= 0; i--) {
+        const tp = torpedoes[i];
+        tp.elapsed += dt;
+        tp.progress = tp.elapsed / tp.maxTime;
+        const curDepth = Math.min(1.0, tp.progress);
+
+        // Check hit against any ship at matching depth
+        let hitShip = null;
+        for (const s of ships) {
+          if (!s.alive) continue;
+          const depthDiff = Math.abs(curDepth - s.band.depth);
+          const degDiff = Math.abs(tp.deg - s.deg);
+          if (depthDiff < 0.055 && degDiff <= s.band.widthDeg * 0.56) {
+            hitShip = s;
+            break;
+          }
+        }
+
+        if (hitShip) {
+          hitShip.alive = false;
+          hitShip.tilt = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.25);
+          roundHits++;
+          totalHits++;
+          const pts = hitShip.band.points * (bonusRound ? 2 : 1);
+          score += pts;
+          screenFlash = 1.0;
+          bannerText = `💥 ПОПАДАНИЕ! ${hitShip.band.name.toUpperCase()} +${pts}`;
+          bannerTimer = 1.3;
+          explosions.push({
+            deg: hitShip.deg,
+            depth: hitShip.band.depth,
+            age: 0,
+            maxAge: 1.05,
+            pts,
+          });
+          playExplosion();
+          torpedoes.splice(i, 1);
+          renderTorpedoRack();
+          continue;
+        }
+
+        if (tp.progress >= 1.02) {
+          torpedoes.splice(i, 1);
+        }
+      }
+
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        explosions[i].age += dt;
+        if (explosions[i].age >= explosions[i].maxAge) explosions.splice(i, 1);
+      }
+
+      if (torpedoesLeft === 0 && torpedoes.length === 0) {
+        if (finishDelay < 0) finishDelay = 0.95;
+        finishDelay -= dt;
+        if (finishDelay <= 0) finishRound();
+      }
+    }
+
+    // --- Render Periscope Viewport ---
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#04090e';
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const rx = Math.min(W * 0.47, H * 0.68);
+    const ry = Math.min(H * 0.45, W * 0.45);
+    const horizonY = cy - ry * 0.12;
+    const bottomY = cy + ry * 0.96;
+
+    // Clip to periscope ocular lens
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Sky gradient (1980s cold sea twilight)
+    const skyG = ctx.createLinearGradient(0, cy - ry, 0, horizonY);
+    skyG.addColorStop(0, '#071b26');
+    skyG.addColorStop(0.6, '#0f3646');
+    skyG.addColorStop(1, '#266573');
+    ctx.fillStyle = skyG;
+    ctx.fillRect(cx - rx, cy - ry, rx * 2, horizonY - (cy - ry));
+
+    // Distant twilight clouds with parallax
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.08)';
+    for (let i = -3; i <= 3; i++) {
+      const cloudX = degToScreenX(i * 22, cx, rx);
+      ctx.beginPath();
+      ctx.ellipse(cloudX, horizonY - 34 - (Math.abs(i) % 2) * 14, 70, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sea gradient
+    const seaG = ctx.createLinearGradient(0, horizonY, 0, bottomY);
+    seaG.addColorStop(0, '#0c3547');
+    seaG.addColorStop(0.45, '#072230');
+    seaG.addColorStop(1, '#04121b');
+    ctx.fillStyle = seaG;
+    ctx.fillRect(cx - rx, horizonY, rx * 2, bottomY - horizonY + 10);
+
+    // Horizon line glow
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - rx, horizonY);
+    ctx.lineTo(cx + rx, horizonY);
+    ctx.stroke();
+
+    // Animated wave bands
+    for (let row = 0; row < 7; row++) {
+      const d = 0.92 - row * 0.13;
+      const wy = depthToY(d, horizonY, bottomY);
+      ctx.strokeStyle = `rgba(94, 234, 212, ${0.07 + (1 - d) * 0.14})`;
+      ctx.lineWidth = 1 + (1 - d) * 1.4;
+      ctx.beginPath();
+      for (let x = cx - rx; x <= cx + rx; x += 28) {
+        const wave = Math.sin(x * 0.025 + tSec * (1.8 + row * 0.3) + aimDeg * 0.15) * (1.5 + (1 - d) * 3.2);
+        if (x === cx - rx) ctx.moveTo(x, wy + wave);
+        else ctx.lineTo(x, wy + wave);
+      }
+      ctx.stroke();
+    }
+
+    // Draw ships sorted far -> near
+    const sortedShips = [...ships].sort((a, b) => b.band.depth - a.band.depth);
+    for (const s of sortedShips) {
+      const sx = degToScreenX(s.deg, cx, rx);
+      if (sx < cx - rx - 100 || sx > cx + rx + 100) continue;
+      const sy = depthToY(s.band.depth, horizonY, bottomY);
+      drawShip(s, sx, sy, s.band.scale * (Math.min(rx, ry) / 210), tSec);
+    }
+
+    // Draw authentic 1980s glowing torpedo bulb trails!
+    for (const tp of torpedoes) {
+      const steps = 12;
+      for (let k = 0; k < steps; k++) {
+        const d = tp.progress - k * 0.042;
+        if (d < 0.02 || d > 1.0) continue;
+        const tx = degToScreenX(tp.deg, cx, rx);
+        const ty = depthToY(d, horizonY, bottomY);
+        const r = Math.max(2, (1 - d * 0.65) * 6.5 * (1 - k / steps));
+        const alpha = (1 - k / steps) * (k === 0 ? 1.0 : 0.72);
+        ctx.fillStyle = k === 0 ? `rgba(253, 224, 71, ${alpha})` : `rgba(45, 212, 191, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(tx, ty, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Draw explosions (water column + fiery burst + floating points)
+    for (const ex of explosions) {
+      const p = ex.age / ex.maxAge;
+      const exX = degToScreenX(ex.deg, cx, rx);
+      const exY = depthToY(ex.depth, horizonY, bottomY);
+      const rad = (18 + p * 48) * (1.25 - ex.depth * 0.45);
+      const g = ctx.createRadialGradient(exX, exY - p * 18, 2, exX, exY - p * 12, rad);
+      g.addColorStop(0, `rgba(255, 250, 210, ${Math.max(0, 1 - p)})`);
+      g.addColorStop(0.4, `rgba(249, 115, 22, ${Math.max(0, 0.9 - p)})`);
+      g.addColorStop(1, 'rgba(14, 116, 144, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(exX, exY - p * 14, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Water plume
+      ctx.fillStyle = `rgba(186, 230, 253, ${Math.max(0, (1 - p) * 0.75)})`;
+      ctx.beginPath();
+      ctx.ellipse(exX, exY - p * 26, rad * 0.25, rad * 0.75, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(254, 240, 138, ${Math.max(0, 1 - p)})`;
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`+${ex.pts}`, exX, exY - 26 - p * 28);
+    }
+
+    // Flash on explosion
+    if (screenFlash > 0) {
+      ctx.fillStyle = `rgba(253, 224, 71, ${screenFlash * 0.22})`;
+      ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+    }
+
+    // Optical Periscope Reticle & Azimuth Scale
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.58)';
+    ctx.lineWidth = 1.2;
+    // Vertical center line
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - ry * 0.78);
+    ctx.lineTo(cx, cy + ry * 0.85);
+    ctx.stroke();
+    // Horizontal cross ticks
+    for (let t = -3; t <= 3; t++) {
+      if (t === 0) continue;
+      const tx = cx + t * (rx * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(tx, horizonY - 8);
+      ctx.lineTo(tx, horizonY + 8);
+      ctx.stroke();
+    }
+    // Center targeting diamond
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, horizonY - 12);
+    ctx.lineTo(cx + 10, horizonY);
+    ctx.lineTo(cx, horizonY + 12);
+    ctx.lineTo(cx - 10, horizonY);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Top Azimuth compass scale
+    ctx.fillStyle = 'rgba(4, 14, 20, 0.65)';
+    ctx.fillRect(cx - rx * 0.55, cy - ry + 14, rx * 1.1, 24);
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    for (let deg = -60; deg <= 60; deg += 10) {
+      const tx = degToScreenX(deg, cx, rx);
+      if (tx < cx - rx * 0.5 || tx > cx + rx * 0.5) continue;
+      ctx.strokeStyle = 'rgba(94, 234, 212, 0.6)';
+      ctx.beginPath();
+      ctx.moveTo(tx, cy - ry + 32);
+      ctx.lineTo(tx, cy - ry + 38);
+      ctx.stroke();
+      ctx.fillStyle = '#99f6e4';
+      ctx.fillText(`${deg > 0 ? '+' : ''}${deg}°`, tx, cy - ry + 29);
+    }
+
+    // Banner notification inside scope
+    if (bannerTimer > 0 && bannerText) {
+      ctx.fillStyle = 'rgba(6, 16, 24, 0.82)';
+      ctx.fillRect(cx - 170, cy + ry * 0.54, 340, 30);
+      ctx.strokeStyle = '#f0c475';
+      ctx.strokeRect(cx - 170, cy + ry * 0.54, 340, 30);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(bannerText, cx, cy + ry * 0.54 + 20);
+    }
+
+    // Ocular subtle vignette
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(rx, ry) * 0.62, cx, cy, Math.max(rx, ry));
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.68)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+    ctx.restore();
+
+    // Heavy steel periscope bezel ring
+    ctx.strokeStyle = '#1e3a4a';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx - 4, ry - 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ovScore.textContent = `Рекорд: ${bestScore}`;
+  renderTorpedoRack();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

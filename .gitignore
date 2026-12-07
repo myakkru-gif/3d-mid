@@ -1,0 +1,42 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+*.secret
+.miniapp_url
+
+# Runtime data & SQLite databases
+shop_data/
+data/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.jsonl
+
+# Logs & temporary files
+*.log
+*.pid
+reload.flag
+tmp/
+temp/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Node / OS / IDE
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
